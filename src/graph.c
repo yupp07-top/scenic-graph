@@ -1,160 +1,78 @@
 #include "graph.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-static Vertex *find_vertex(const Graph *graph, const char *spot_name) {
-    for (Vertex *cur = graph->head; cur; cur = cur->next) {
-        if (strcmp(cur->name, spot_name) == 0) {
-            return cur;
+void CreateGraph(MGraph *G) {
+    if (!G) return;
+    G->vexnum = 0;
+    G->edgenum = 0;
+    for (int i = 0; i < MAX_VERTEX_NUM; ++i) {
+        for (int j = 0; j < MAX_VERTEX_NUM; ++j) {
+            G->edges[i][j] = (i == j) ? 0 : INF;
         }
     }
-    return NULL;
 }
 
-Graph *create_graph(void) {
-    Graph *graph = (Graph *)malloc(sizeof(Graph));
-    if (!graph) {
-        return NULL;
+int AddVertex(MGraph *G, const char *name) {
+    if (!G || !name || name[0] == '\0') {
+        return 0;
     }
-    graph->head = NULL;
-    graph->vertex_count = 0;
-    return graph;
+    if (G->vexnum >= MAX_VERTEX_NUM) {
+        return 0;
+    }
+    strncpy(G->vexs[G->vexnum].name, name, sizeof(G->vexs[G->vexnum].name) - 1);
+    G->vexs[G->vexnum].name[sizeof(G->vexs[G->vexnum].name) - 1] = '\0';
+    G->vexnum++;
+    return 1;
 }
 
-bool add_spot(Graph *graph, const char *spot_name) {
-    if (!graph || !spot_name || find_vertex(graph, spot_name)) {
-        return false;
+int AddEdge(MGraph *G, int v1, int v2, int weight) {
+    if (!G) {
+        return 0;
     }
-
-    Vertex *vertex = (Vertex *)malloc(sizeof(Vertex));
-    if (!vertex) {
-        return false;
+    if (v1 < 0 || v1 >= G->vexnum || v2 < 0 || v2 >= G->vexnum) {
+        return 0;
     }
-    vertex->name = strdup(spot_name);
-    if (!vertex->name) {
-        free(vertex);
-        return false;
+    if (v1 == v2 || weight < 0) {
+        return 0;
     }
-    vertex->adj_list = NULL;
-    vertex->next = NULL;
-
-    if (!graph->head) {
-        graph->head = vertex;
-    } else {
-        Vertex *tail = graph->head;
-        while (tail->next) {
-            tail = tail->next;
-        }
-        tail->next = vertex;
+    if (G->edges[v1][v2] == INF) {
+        G->edgenum++;
     }
-    graph->vertex_count++;
-    return true;
+    G->edges[v1][v2] = weight;
+    G->edges[v2][v1] = weight;
+    return 1;
 }
 
-static AdjNode *create_adj_node(int vertex_index, int weight) {
-    AdjNode *node = (AdjNode *)malloc(sizeof(AdjNode));
-    if (!node) {
-        return NULL;
+void DisplayGraph(const MGraph *G) {
+    if (!G) return;
+    printf("\n========== 景区邻接矩阵 ==========\n");
+    printf("          ");
+    for (int i = 0; i < G->vexnum; ++i) {
+        printf("%-12s", G->vexs[i].name);
     }
-    node->vertex_index = vertex_index;
-    node->weight = weight;
-    node->next = NULL;
-    return node;
-}
+    printf("\n");
 
-static int index_of_vertex(const Graph *graph, const Vertex *vertex) {
-    int index = 0;
-    for (Vertex *cur = graph->head; cur; cur = cur->next, index++) {
-        if (cur == vertex) {
-            return index;
-        }
-    }
-    return -1;
-}
-
-bool add_path(Graph *graph, const char *source, const char *destination, int weight) {
-    if (!graph || !source || !destination || source[0] == '\0' || destination[0] == '\0' || weight < 0) {
-        return false;
-    }
-
-    Vertex *src = find_vertex(graph, source);
-    Vertex *dst = find_vertex(graph, destination);
-    if (!src || !dst) {
-        return false;
-    }
-
-    int dst_index = index_of_vertex(graph, dst);
-    if (dst_index < 0) {
-        return false;
-    }
-
-    AdjNode *node = create_adj_node(dst_index, weight);
-    if (!node) {
-        return false;
-    }
-
-    if (!src->adj_list) {
-        src->adj_list = node;
-    } else {
-        AdjNode *tail = src->adj_list;
-        while (tail->next) {
-            tail = tail->next;
-        }
-        tail->next = node;
-    }
-    return true;
-}
-
-void display_graph(const Graph *graph) {
-    if (!graph) {
-        return;
-    }
-    printf("景区图 (%d 个景点):\n", graph->vertex_count);
-    int index = 0;
-    for (Vertex *cur = graph->head; cur; cur = cur->next, index++) {
-        printf("%d. %s ->", index + 1, cur->name);
-        for (AdjNode *edge = cur->adj_list; edge; edge = edge->next) {
-            Vertex *target = graph->head;
-            int target_idx = edge->vertex_index;
-            for (int i = 0; i < target_idx && target; i++) {
-                target = target->next;
-            }
-            if (target) {
-                printf(" [%s, %d]", target->name, edge->weight);
+    for (int i = 0; i < G->vexnum; ++i) {
+        printf("%-10s", G->vexs[i].name);
+        for (int j = 0; j < G->vexnum; ++j) {
+            if (G->edges[i][j] == INF) {
+                printf("%-12s", "-");
+            } else {
+                printf("%-12d", G->edges[i][j]);
             }
         }
         printf("\n");
     }
+    printf("===================================\n");
 }
 
-void display_spot_list(const Graph *graph) {
-    if (!graph) {
-        return;
+void DisplayVertexList(const MGraph *G) {
+    if (!G) return;
+    printf("\n========== 景点列表 ==========\n");
+    printf("序号\t名称\n");
+    for (int i = 0; i < G->vexnum; ++i) {
+        printf("%d\t%s\n", i, G->vexs[i].name);
     }
-    printf("景点链表:\n");
-    int index = 1;
-    for (Vertex *cur = graph->head; cur; cur = cur->next, index++) {
-        printf("%d. %s\n", index, cur->name);
-    }
-}
-
-void destroy_graph(Graph *graph) {
-    if (!graph) {
-        return;
-    }
-    Vertex *vertex = graph->head;
-    while (vertex) {
-        Vertex *next_vertex = vertex->next;
-        free(vertex->name);
-        AdjNode *edge = vertex->adj_list;
-        while (edge) {
-            AdjNode *next_edge = edge->next;
-            free(edge);
-            edge = next_edge;
-        }
-        free(vertex);
-        vertex = next_vertex;
-    }
-    free(graph);
+    printf("===============================\n");
 }
