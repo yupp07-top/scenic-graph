@@ -3,6 +3,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+static char *duplicate_string(const char *src) {
+    if (!src) {
+        return NULL;
+    }
+    size_t len = strlen(src) + 1;
+    char *copy = (char *)malloc(len);
+    if (!copy) {
+        return NULL;
+    }
+    return (char *)memcpy(copy, src, len);
+}
+
 static Vertex *find_vertex(const Graph *graph, const char *spot_name) {
     for (Vertex *cur = graph->head; cur; cur = cur->next) {
         if (strcmp(cur->name, spot_name) == 0) {
@@ -31,7 +43,7 @@ bool add_spot(Graph *graph, const char *spot_name) {
     if (!vertex) {
         return false;
     }
-    vertex->name = strdup(spot_name);
+    vertex->name = duplicate_string(spot_name);
     if (!vertex->name) {
         free(vertex);
         return false;
@@ -137,6 +149,157 @@ void display_spot_list(const Graph *graph) {
     for (Vertex *cur = graph->head; cur; cur = cur->next, index++) {
         printf("%d. %s\n", index, cur->name);
     }
+}
+
+static void strip_newline(char *line) {
+    size_t len = strlen(line);
+    if (len == 0) {
+        return;
+    }
+    if (line[len - 1] == '\n') {
+        line[len - 1] = '\0';
+        len--;
+    }
+    if (len > 0 && line[len - 1] == '\r') {
+        line[len - 1] = '\0';
+    }
+}
+
+bool save_graph(const Graph *graph, const char *filename) {
+    if (!graph || !filename) {
+        return false;
+    }
+
+    FILE *fp = fopen(filename, "w");
+    if (!fp) {
+        return false;
+    }
+
+    fprintf(fp, "SCENIC_GRAPH\n");
+    fprintf(fp, "VERTEX_COUNT %d\n", graph->vertex_count);
+
+    for (Vertex *vertex = graph->head; vertex; vertex = vertex->next) {
+        fprintf(fp, "%s\n", vertex->name);
+    }
+
+    int edge_count = 0;
+    for (Vertex *vertex = graph->head; vertex; vertex = vertex->next) {
+        for (AdjNode *edge = vertex->adj_list; edge; edge = edge->next) {
+            edge_count++;
+        }
+    }
+    fprintf(fp, "EDGE_COUNT %d\n", edge_count);
+
+    for (Vertex *vertex = graph->head; vertex; vertex = vertex->next) {
+        for (AdjNode *edge = vertex->adj_list; edge; edge = edge->next) {
+            Vertex *target = graph->head;
+            for (int i = 0; i < edge->vertex_index && target; i++) {
+                target = target->next;
+            }
+            if (!target) {
+                fclose(fp);
+                return false;
+            }
+            fprintf(fp, "%s|%s|%d\n", vertex->name, target->name, edge->weight);
+        }
+    }
+
+    fclose(fp);
+    return true;
+}
+
+Graph *load_graph(const char *filename) {
+    if (!filename) {
+        return NULL;
+    }
+
+    FILE *fp = fopen(filename, "r");
+    if (!fp) {
+        return NULL;
+    }
+
+    char line[256];
+    if (!fgets(line, sizeof(line), fp)) {
+        fclose(fp);
+        return NULL;
+    }
+    strip_newline(line);
+    if (strcmp(line, "SCENIC_GRAPH") != 0) {
+        fclose(fp);
+        return NULL;
+    }
+
+    if (!fgets(line, sizeof(line), fp)) {
+        fclose(fp);
+        return NULL;
+    }
+    strip_newline(line);
+
+    int vertex_count = 0;
+    if (sscanf(line, "VERTEX_COUNT %d", &vertex_count) != 1 || vertex_count < 0) {
+        fclose(fp);
+        return NULL;
+    }
+
+    Graph *graph = create_graph();
+    if (!graph) {
+        fclose(fp);
+        return NULL;
+    }
+
+    for (int i = 0; i < vertex_count; i++) {
+        if (!fgets(line, sizeof(line), fp)) {
+            destroy_graph(graph);
+            fclose(fp);
+            return NULL;
+        }
+        strip_newline(line);
+        if (!add_spot(graph, line)) {
+            destroy_graph(graph);
+            fclose(fp);
+            return NULL;
+        }
+    }
+
+    if (!fgets(line, sizeof(line), fp)) {
+        destroy_graph(graph);
+        fclose(fp);
+        return NULL;
+    }
+    strip_newline(line);
+
+    int edge_count = 0;
+    if (sscanf(line, "EDGE_COUNT %d", &edge_count) != 1 || edge_count < 0) {
+        destroy_graph(graph);
+        fclose(fp);
+        return NULL;
+    }
+
+    for (int i = 0; i < edge_count; i++) {
+        if (!fgets(line, sizeof(line), fp)) {
+            destroy_graph(graph);
+            fclose(fp);
+            return NULL;
+        }
+        strip_newline(line);
+        char *src = strtok(line, "|");
+        char *dst = strtok(NULL, "|");
+        char *weight_str = strtok(NULL, "|");
+        if (!src || !dst || !weight_str) {
+            destroy_graph(graph);
+            fclose(fp);
+            return NULL;
+        }
+        int weight = atoi(weight_str);
+        if (!add_path(graph, src, dst, weight)) {
+            destroy_graph(graph);
+            fclose(fp);
+            return NULL;
+        }
+    }
+
+    fclose(fp);
+    return graph;
 }
 
 void destroy_graph(Graph *graph) {
