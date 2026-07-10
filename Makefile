@@ -1,24 +1,30 @@
-CC ?= gcc
-CFLAGS ?= -std=c11 -Wall -Wextra -Iinclude
-BUILD_DIR := build
-BIN_DIR := bin
-TARGET := $(BIN_DIR)/scenic
-SRC := src/graph.c
-EXAMPLE_SRC := examples/main.c
-OBJ := $(BUILD_DIR)/graph.o
+# 编译器
+CC = gcc
+# 编译选项：开启所有警告，包含头文件路径，C99标准
+CFLAGS = -Wall -Wextra -pedantic -std=c99 -I./include
+# 链接选项
+LDFLAGS =
 
-.PHONY: all clean dirs
+# 目标可执行文件
+TARGET = scenic_graph_b.exe
 
-all: dirs $(TARGET)
+# 源文件
+SRCS = src/graph.c src/main.c
+# 头文件（用于依赖追踪）
+HDRS = include/graph.h
 
-$(TARGET): $(OBJ) $(EXAMPLE_SRC)
-	$(CC) $(CFLAGS) $(OBJ) $(EXAMPLE_SRC) -o $@
+# 默认目标
+all: $(TARGET)
 
-$(OBJ): $(SRC) | dirs
-	$(CC) $(CFLAGS) -c $< -o $@
+$(TARGET): $(SRCS) $(HDRS)
+	$(CC) $(CFLAGS) $(SRCS) -o $@ $(LDFLAGS)
 
-dirs:
-	mkdir -p $(BUILD_DIR) $(BIN_DIR)
-
+# 清理
 clean:
-	rm -rf $(BUILD_DIR) $(BIN_DIR)
+	rm -f $(TARGET)
+
+# 运行
+run: $(TARGET)
+	./$(TARGET)
+
+.PHONY: all clean run
