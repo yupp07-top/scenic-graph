@@ -1,17 +1,17 @@
 #include "graph.h"
 #include <stdio.h>
-#include <locale.h>
-
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
-int main(void) {
+/* 声明在 list_demo.c 中提供的函数 */
+void runListGraphDemo(void);
+
+static void runMatrixGraphDemo(void) {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 #endif
-    setlocale(LC_ALL, ".UTF8");
 
     MGraph scenic_map;
     CreateGraph(&scenic_map);
@@ -30,8 +30,14 @@ int main(void) {
 
     DisplayVertexList(&scenic_map);
     DisplayGraph(&scenic_map);
+}
 
-    printf("\n按 Enter 键退出...");
-    getchar();
+int main(void) {
+    printf("===== 邻接表存储结构测试 =====\n");
+    runListGraphDemo();
+
+    printf("\n===== 邻接矩阵存储结构测试 =====\n");
+    runMatrixGraphDemo();
+
     return 0;
 }

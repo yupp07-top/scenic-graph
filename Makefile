@@ -5,15 +5,19 @@ CFLAGS = -Wall -Wextra -pedantic -std=c99 -I./include
 # 链接选项
 LDFLAGS =
 
-# 目标可执行文件
-TARGET = scenic_graph_b.exe
+
+# 生成两个可执行文件：一个面向用户（链表+持久化），一个面向开发（邻接矩阵）
+
+# 目标二进制
+TARGET = scenic_graph
 
 # 源文件
-SRCS = src/graph.c src/main.c
+SRCS = src/graph.c src/main.c src/list_demo.c
+
 # 头文件（用于依赖追踪）
 HDRS = include/graph.h
 
-# 默认目标
+# 默认目标：生成单一可执行
 all: $(TARGET)
 
 $(TARGET): $(SRCS) $(HDRS)
